@@ -44,7 +44,7 @@ validate decks against what they actually own.
 
 | Decision | Choice | Alternatives considered |
 | --- | --- | --- |
-| Engine | SQL Server Express or Developer (free), local | PostgreSQL (better fuzzy/text search — irrelevant at ~1.3K short texts; `LIKE` is instant and tags carry semantics); SQLite (portability not needed, weaker SSMS/T-SQL fit) |
+| Engine | SQL Server 2025 Developer, local instance `.\SQL2K25` (chosen during planning; user installing). Database created with `Latin1_General_100_CI_AS_SC_UTF8` collation so `OPENROWSET SINGLE_CLOB` decodes the UTF-8 JSON (accented card names) in pure T-SQL | PostgreSQL (better fuzzy/text search — irrelevant at ~1.3K short texts; `LIKE` is instant and tags carry semantics); SQLite (portability not needed, weaker SSMS/T-SQL fit); existing SQL 2017 instance `.\SQL2K17` (no UTF-8 support — would force a PowerShell pre-step into every import) |
 | Import mechanism | Pure T-SQL stored procedure with `OPENROWSET BULK` + `OPENJSON` | C# console importer (deferred until an app exists; can replace the proc later) |
 | Tag shape | Simple labels, many-to-many | Categorized tags; tags with strength ratings (both deferred — schema can evolve) |
 | Tag/count authority | Tags live **only** in the DB and survive re-imports; JSON owns card data + counts | JSON as master for everything; one-time seed |
