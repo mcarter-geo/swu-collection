@@ -55,8 +55,11 @@ validate decks against what they actually own.
 
 Database: `SWUCollection`. Two zones with different ownership.
 
-### Zone 1 — imported data (rewritten by every import)
+### Zone 1 — imported data (refreshed by every import)
 
+- **`CardSet`** — reference table seeded manually in the schema script (not by import):
+  `SetCode CHAR(3) PK`, `SetName`, `ReleaseOrder INT`. Exists because set codes don't sort
+  chronologically; `ReleaseOrder` is the authority for "newest set" in import step 4.
 - **`Card`** — one row per logical card.
   `CardId INT IDENTITY PK`, `Name`, `Subtitle` (`''` when none; `UNIQUE(Name, Subtitle)`),
   `Type` (Leader | Base | Unit | Event | Upgrade), `Cost NULL`, `Power NULL`, `HP NULL`,
@@ -84,15 +87,18 @@ for deck purposes.
 
 Idempotent; safe to run after every JSON re-export. All-or-nothing transaction.
 
-1. **Read**: `OPENROWSET(BULK '<path>', SINGLE_CLOB)`. Fallback signature accepts the JSON
+1. **Read**: `OPENROWSET(BULK 'c:\Projects\swu-collection\SWU-Collection.json', SINGLE_CLOB)`
+   (path is a proc parameter with this default). Fallback signature accepts the JSON
    as an `NVARCHAR(MAX)` parameter if filesystem permissions are a nuisance (SQL Server
    service account must otherwise read the folder).
 2. **Stage**: `OPENJSON` into a staging temp table, normalizing as it lands:
    empty-string numerics → `NULL`; missing `Subtitle` → `''`; `"TRUE"`/`"FALSE"` → bits.
 3. **Validate**: abort (rollback + result set of offending rows) on missing names,
-   non-numeric stats, or duplicate `(Set, Number)`. No partial imports.
+   non-numeric stats, duplicate `(Set, Number)`, or a set code not present in `CardSet`
+   (the fix is one manual `CardSet` insert when a new set releases). No partial imports.
 4. **Upsert `Card`** keyed on `(Name, Subtitle)`. Canonical text/stats per card come from a
-   deterministic winner among its printings: newest set first, `Normal` variant preferred
+   deterministic winner among its printings: newest set first (highest
+   `CardSet.ReleaseOrder`), `Normal` variant preferred
    (so errata'd reprint text wins). Existing rows update in place — **`CardId` is stable
    across imports**, keeping tags and decks valid. Import never deletes `Card` rows.
 5. **Rebuild child tables** (`CardAspect` with `IconCount`, `CardTrait`, `CardKeyword`,
@@ -128,7 +134,7 @@ Zone 2 tables are not referenced anywhere in the proc — tag/deck safety by con
 
 Rerunnable scripts, tracked in git (repo to be initialized in `c:\Projects\swu-collection`):
 
-```
+```text
 sql/
   01-schema.sql          -- tables, constraints, indexes (idempotent create-or-alter)
   02-import.sql          -- usp_ImportCollection + ImportLog
@@ -145,7 +151,8 @@ Assertion queries that `THROW` on mismatch:
 2. Grogu "Charming Companion" resolves to one `Card` with 3 printings; `TotalOwned` = 1.
 3. Grassroots Resistance pools counts across ASH and SEC printings into one card.
 4. DJ has `CardAspect` row (Cunning, IconCount = 2).
-5. Idempotency: second consecutive import run reports 0 inserts / 0 updates.
+5. Idempotency: second consecutive import run reports 0 `Card`/`Printing` inserts or
+   updates (child-table rebuilds always rewrite rows and are excluded from the check).
 6. Tag survival: a `CardTag` row created before re-import still exists after it.
 
 ## Out of scope (explicitly deferred)
