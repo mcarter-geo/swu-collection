@@ -60,6 +60,7 @@ Database: `SWUCollection`. Two zones with different ownership.
 - **`CardSet`** — reference table seeded manually in the schema script (not by import):
   `SetCode CHAR(3) PK`, `SetName`, `ReleaseOrder INT`. Exists because set codes don't sort
   chronologically; `ReleaseOrder` is the authority for "newest set" in import step 4.
+  Seed order (per user, oldest → newest): JTL = 1, LOF = 2, SEC = 3, LAW = 4, ASH = 5.
 - **`Card`** — one row per logical card.
   `CardId INT IDENTITY PK`, `Name`, `Subtitle` (`''` when none; `UNIQUE(Name, Subtitle)`),
   `Type` (Leader | Base | Unit | Event | Upgrade), `Cost NULL`, `Power NULL`, `HP NULL`,
